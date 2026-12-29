@@ -1361,7 +1361,7 @@ export default function App() {
                     Sports
                   </h1>
                   <p className="text-base sm:text-lg md:text-xl text-slate-300 leading-relaxed max-w-2xl mb-9">
-                    Structured Badminton Coaching for Kids & Adults in Coimbatore. From first grip to tournament readiness across Beginner, Intermediate, and Professional batches. Led by BWF-certified coaches for kids, adults, and tournament-level athletes.
+                    Structured Badminton &amp; Youth Cricket coaching across {centers.length} premier facilities in Coimbatore. Led by BWF-certified coaches for kids, adults, and tournament-level athletes.
                   </p>
                   <div className="flex flex-wrap items-center gap-4">
                     <button
@@ -1392,7 +1392,7 @@ export default function App() {
                     <div className="text-xs sm:text-sm text-slate-400 mt-1">Coimbatore Centers</div>
                   </div>
                   <div>
-                    <div className="text-3xl md:text-4xl font-black text-amber-400">100+</div>
+                    <div className="text-3xl md:text-4xl font-black text-amber-400">350+</div>
                     <div className="text-xs sm:text-sm text-slate-400 mt-1">Active Students</div>
                   </div>
                   <div>
@@ -1400,7 +1400,7 @@ export default function App() {
                     <div className="text-xs sm:text-sm text-slate-400 mt-1">Certified Coaches</div>
                   </div>
                   <div>
-                    <div className="text-3xl md:text-4xl font-black text-white">1</div>
+                    <div className="text-3xl md:text-4xl font-black text-white">2</div>
                     <div className="text-xs sm:text-sm text-slate-400 mt-1">Core Sports Programs</div>
                   </div>
                 </div>
@@ -1425,6 +1425,10 @@ export default function App() {
                       <li className="flex items-center gap-3">
                         <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                         BWF-Certified Badminton coaching staff with international drills
+                      </li>
+                      <li className="flex items-center gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                        Competitive Youth Cricket nets with technical video analysis
                       </li>
                       <li className="flex items-center gap-3">
                         <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
@@ -1547,10 +1551,10 @@ export default function App() {
                   <div className="bg-slate-900/70 rounded-2xl p-7 border border-orange-500/40 flex flex-col justify-between">
                     <div>
                       <div className="text-xs font-extrabold uppercase tracking-wider text-amber-400 mb-3">
-                        ₹2,500 – ₹3,000 / MO
+                        ₹2,200 – ₹3,500 / MO
                       </div>
                       <h3 className="text-2xl font-extrabold text-white mb-3">
-                        Badminton Coaching (Kids &amp; College Students)
+                        Badminton Coaching (Kids &amp; Adults)
                       </h3>
                       <p className="text-sm text-slate-300 leading-relaxed mb-6">
                         Age-appropriate batches focusing on footwork, strokes, agility, and competitive play across synthetic and wooden courts.
@@ -1567,13 +1571,13 @@ export default function App() {
                   <div className="bg-slate-900/70 rounded-2xl p-7 border border-emerald-500/40 flex flex-col justify-between">
                     <div>
                       <div className="text-xs font-extrabold uppercase tracking-wider text-amber-400 mb-3">
-                        ₹3,000 – ₹4,000 / MO
+                        ₹2,800 – ₹3,000 / MO
                       </div>
                       <h3 className="text-2xl font-extrabold text-white mb-3">
-                        Adult Personal Coaching
+                        Youth Cricket Coaching
                       </h3>
                       <p className="text-sm text-slate-300 leading-relaxed mb-6">
-                        Engaged on Fitness and proper game session.
+                        Batting, bowling, wicket-keeping, and fielding drills on astro-turf nets led by experienced state-level cricket coaches.
                       </p>
                     </div>
                     <button
@@ -2364,6 +2368,142 @@ export default function App() {
         </div>
       )}
 
+      {/* Export Reports Modal */}
+      {showExportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-2.5">
+                <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+                <h3 className="font-bold text-lg text-slate-900">Export Academy Reports</h3>
+              </div>
+              <button type="button" onClick={() => setShowExportModal(false)}>
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Center Filter</label>
+                <select
+                  value={exportCenter}
+                  onChange={(e) => setExportCenter(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-lg text-sm bg-slate-50"
+                >
+                  <option value="all">All Centers</option>
+                  {centers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Reporting Period</label>
+                <input
+                  value={exportDateRange}
+                  onChange={(e) => setExportDateRange(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-lg text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleExportStudentAttendance}
+                className="w-full px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-between"
+              >
+                <span>Student Attendance Report (CSV)</span>
+                <Download className="w-4 h-4 text-emerald-400" />
+              </button>
+              <button
+                type="button"
+                onClick={handleExportFeesCollection}
+                className="w-full px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-between"
+              >
+                <span>Fees Collection Report (CSV)</span>
+                <Download className="w-4 h-4 text-orange-400" />
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCoachShifts}
+                className="w-full px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-between"
+              >
+                <span>Coach Shifts &amp; In/Out Report (CSV)</span>
+                <Download className="w-4 h-4 text-sky-400" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExportModal(false);
+                  setTimeout(() => window.print(), 150);
+                }}
+                className="w-full px-4 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-sm font-bold flex items-center justify-between"
+              >
+                <span>Print / Save as PDF</span>
+                <Printer className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Missed Punch Correction Modal */}
+      {showCorrectionModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form onSubmit={handleSubmitCorrection} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold text-lg text-slate-900">Request Punch Correction</h3>
+              <button type="button" onClick={() => setShowCorrectionModal(false)}>
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Date</label>
+              <input
+                type="date"
+                required
+                value={correctionForm.date}
+                onChange={(e) => setCorrectionForm({ ...correctionForm, date: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Requested In Time</label>
+                <input
+                  required
+                  value={correctionForm.requestedIn}
+                  onChange={(e) => setCorrectionForm({ ...correctionForm, requestedIn: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Requested Out Time</label>
+                <input
+                  value={correctionForm.requestedOut}
+                  onChange={(e) => setCorrectionForm({ ...correctionForm, requestedOut: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Reason</label>
+              <input
+                placeholder="e.g., Network issue on court"
+                value={correctionForm.reason}
+                onChange={(e) => setCorrectionForm({ ...correctionForm, reason: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">
+              Submit for Admin Approval
+            </button>
+          </form>
+        </div>
+      )}
+
       {/* Footer */}
       <footer className="bg-slate-950 text-slate-400 border-t border-slate-800 py-8 print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
@@ -2372,8 +2512,8 @@ export default function App() {
             <span>Rambrothers Academy of Sports</span>
           </div>
           <div className="flex flex-wrap gap-5 text-xs">
-            <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-orange-400" /> +91 82488 34166</span>
-            <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5 text-emerald-400" /> rbacademyofsports@gmail.com</span>
+            <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-orange-400" /> +91 98422 00112</span>
+            <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5 text-emerald-400" /> info@rbacademy.in</span>
             <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-orange-400" /> Coimbatore, Tamil Nadu</span>
           </div>
         </div>
