@@ -1,0 +1,2383 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  collection,
+  addDoc
+} from 'firebase/firestore';
+import {
+  Trophy,
+  MapPin,
+  Clock,
+  Users,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Calendar,
+  IndianRupee,
+  LogOut,
+  UserCheck,
+  Plus,
+  Search,
+  Bell,
+  ShieldCheck,
+  ChevronRight,
+  Phone,
+  Mail,
+  Award,
+  Activity,
+  Menu,
+  X,
+  CreditCard,
+  Building2,
+  Sparkles,
+  Download,
+  Printer,
+  FileSpreadsheet,
+  KeyRound,
+  History,
+  Send,
+  UserCog,
+  Lock,
+  Loader2,
+  ClipboardCheck,
+  Trash2
+} from 'lucide-react';
+
+// ============================================================
+// FIREBASE INITIALIZATION & FIRESTORE PATH HELPERS
+// ============================================================
+const firebaseConfig =
+  typeof __firebase_config !== 'undefined'
+    ? JSON.parse(__firebase_config)
+    : {
+        apiKey: 'YOUR_API_KEY',
+        authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
+        projectId: 'YOUR_PROJECT_ID',
+        storageBucket: 'YOUR_PROJECT_ID.appspot.com',
+        messagingSenderId: 'YOUR_SENDER_ID',
+        appId: 'YOUR_APP_ID'
+      };
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'rb-academy';
+
+const publicCol = (colName) => collection(db, 'artifacts', appId, 'public', 'data', colName);
+const publicDoc = (colName, docId) => doc(db, 'artifacts', appId, 'public', 'data', colName, docId);
+
+// Place your WhatsApp logo image at `public/rb-academy-logo.jpg` (or set window.__RB_LOGO_URL)
+const RB_ACADEMY_LOGO_SRC =
+  (typeof window !== 'undefined' && window.__RB_LOGO_URL) || '/rb-academy-logo.jpg';
+
+const RbAcademyLogo = ({ className = 'w-11 h-11' }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (imgFailed) {
+    return (
+      <div
+        className={`${className} rounded-full bg-[#1a3c8b] border-2 border-white flex items-center justify-center text-white font-black text-xs tracking-tight shadow-md shrink-0`}
+        title="RB Academy of Sports"
+      >
+        RB
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={RB_ACADEMY_LOGO_SRC}
+      alt="RB Academy of Sports Logo"
+      onError={() => setImgFailed(true)}
+      className={`${className} rounded-full object-cover bg-white border-2 border-white/90 shadow-md shrink-0`}
+    />
+  );
+};
+
+// ============================================================
+// STATIC SEED DATA (SEEDED INTO FIRESTORE ON FIRST SETUP)
+// ============================================================
+const SEED_CENTERS = [
+  {
+    id: 'nsc-kalapatti',
+    name: 'National Sports Center',
+    area: 'Kalapatti',
+    fullName: 'Kalapatti - National Sports Center',
+    sports: ['Badminton', 'Youth Cricket'],
+    timings: '6:00 AM – 9:30 AM | 4:00 PM – 8:30 PM',
+    headCoach: 'Priya Ram (BWF Level 2)',
+    courts: '6 Synthetic Courts & 4 Turf Nets',
+    address: 'Avinashi Rd Link, Kalapatti, Coimbatore - 641048',
+    phone: '98422 00112',
+    status: 'Active'
+  },
+  {
+    id: 'pnc-peelamedu',
+    name: 'Pickle & Chill',
+    area: 'Peelamedu',
+    fullName: 'Peelamedu - Pickle & Chill',
+    sports: ['Badminton', 'Pickleball'],
+    timings: '5:30 AM – 9:00 AM | 4:30 PM – 9:00 PM',
+    headCoach: 'Karthik M. (BWF Level 1)',
+    courts: '4 Indoor Wooden/Synthetic Courts',
+    address: 'Hope College Road, Peelamedu, Coimbatore - 641004',
+    phone: '98422 00113',
+    status: 'Active'
+  },
+  {
+    id: 'yuga-kalapatti',
+    name: 'Yuga Sports',
+    area: 'Kalapatti',
+    fullName: 'Kalapatti - Yuga Sports',
+    sports: ['Badminton', 'Tournament Training'],
+    timings: '6:00 AM – 8:30 AM | 4:00 PM – 8:00 PM',
+    headCoach: 'Suresh R. (Senior Coach)',
+    courts: '5 Pro-Spec Indoor Courts',
+    address: 'Nehru Nagar West, Kalapatti, Coimbatore - 641014',
+    phone: '98422 00114',
+    status: 'Active'
+  },
+  {
+    id: 'akk-vilankurichi',
+    name: 'AKK Sports',
+    area: 'Vilankurichi',
+    fullName: 'Vilankurichi - AKK Sports',
+    sports: ['Youth Cricket', 'Badminton'],
+    timings: '6:00 AM – 9:00 AM | 3:30 PM – 7:30 PM',
+    headCoach: 'Vignesh K. (Cricket Head)',
+    courts: '3 Astro-Turf Nets & 3 Courts',
+    address: 'Vilankurichi Road, Near Cheran Maanagar, Coimbatore - 641035',
+    phone: '98422 00115',
+    status: 'Active'
+  },
+  {
+    id: 'ganapathy-partner',
+    name: 'Ganapathy Partner Facility',
+    area: 'Ganapathy',
+    fullName: 'Ganapathy - Partner Facility',
+    sports: ['Badminton (Kids & Adults)'],
+    timings: '6:00 AM – 9:00 AM | 5:00 PM – 9:00 PM',
+    headCoach: 'Deepak S. (BWF Certified)',
+    courts: '4 Indoor Synthetic Courts',
+    address: 'Sathy Road, Ganapathy, Coimbatore - 641006',
+    phone: '98422 00116',
+    status: 'Active'
+  }
+];
+
+const SEED_STUDENTS = [
+  {
+    id: 'RB-101',
+    name: 'Aarav S.',
+    parentName: 'Senthil Kumar',
+    phone: '98422 11223',
+    centerId: 'nsc-kalapatti',
+    sport: 'Badminton',
+    batch: 'Intermediate',
+    coach: 'Priya Ram',
+    todayStatus: 'Present',
+    feeStatus: 'Pending',
+    monthlyFee: 2500,
+    dueDate: '2026-12-28',
+    lastPaidDate: '2026-11-26',
+    attendanceHistory: [
+      { date: 'Dec 01', status: 'Present' },
+      { date: 'Dec 02', status: 'Present' },
+      { date: 'Dec 04', status: 'Present' },
+      { date: 'Dec 05', status: 'Absent' },
+      { date: 'Dec 07', status: 'Present' },
+      { date: 'Dec 08', status: 'Late' },
+      { date: 'Dec 09', status: 'Present' },
+      { date: 'Dec 11', status: 'Present' },
+      { date: 'Dec 12', status: 'Present' },
+      { date: 'Dec 14', status: 'Present' }
+    ],
+    paymentHistory: [
+      { month: 'November 2026', amount: 2500, date: '26 Nov 2026', status: 'Paid', method: 'UPI' },
+      { month: 'October 2026', amount: 2500, date: '27 Oct 2026', status: 'Paid', method: 'Card' }
+    ]
+  },
+  {
+    id: 'RB-102',
+    name: 'Diya Nair',
+    parentName: 'Ramesh Nair',
+    phone: '98940 55661',
+    centerId: 'pnc-peelamedu',
+    sport: 'Badminton',
+    batch: 'Beginner',
+    coach: 'Karthik M.',
+    todayStatus: 'Present',
+    feeStatus: 'Paid',
+    monthlyFee: 2200,
+    dueDate: '2026-12-28',
+    lastPaidDate: '2026-12-03',
+    attendanceHistory: [],
+    paymentHistory: []
+  },
+  {
+    id: 'RB-103',
+    name: 'Kavin R.',
+    parentName: 'Rajeshwari P.',
+    phone: '94430 88210',
+    centerId: 'akk-vilankurichi',
+    sport: 'Youth Cricket',
+    batch: 'Intermediate',
+    coach: 'Vignesh K.',
+    todayStatus: 'Late',
+    feeStatus: 'Overdue',
+    monthlyFee: 3000,
+    dueDate: '2026-12-10',
+    lastPaidDate: '2026-10-29',
+    attendanceHistory: [],
+    paymentHistory: []
+  },
+  {
+    id: 'RB-104',
+    name: 'Sahana M.',
+    parentName: 'Muruganandam T.',
+    phone: '97894 33112',
+    centerId: 'yuga-kalapatti',
+    sport: 'Badminton',
+    batch: 'Advanced',
+    coach: 'Suresh R.',
+    todayStatus: 'Present',
+    feeStatus: 'Paid',
+    monthlyFee: 3500,
+    dueDate: '2026-12-28',
+    lastPaidDate: '2026-12-01',
+    attendanceHistory: [],
+    paymentHistory: []
+  },
+  {
+    id: 'RB-105',
+    name: 'Rohan V.',
+    parentName: 'Vijayakumar S.',
+    phone: '99442 77019',
+    centerId: 'nsc-kalapatti',
+    sport: 'Youth Cricket',
+    batch: 'Beginner',
+    coach: 'Vignesh K.',
+    todayStatus: 'Absent',
+    feeStatus: 'Pending',
+    monthlyFee: 2800,
+    dueDate: '2026-12-28',
+    lastPaidDate: '2026-11-28',
+    attendanceHistory: [],
+    paymentHistory: []
+  }
+];
+
+const SEED_COACHES = [
+  {
+    id: 'C-01',
+    name: 'Priya Ram',
+    role: 'Head Coach - Badminton (BWF L2)',
+    centerId: 'nsc-kalapatti',
+    shift: 'Morning (6:00 AM - 10:00 AM)',
+    batchStartTime: '06:00 AM',
+    checkIn: '05:52 AM',
+    checkOut: '—',
+    status: 'On Duty',
+    punctuality: 'On Time'
+  },
+  {
+    id: 'C-02',
+    name: 'Karthik M.',
+    role: 'Senior Badminton Coach (BWF L1)',
+    centerId: 'pnc-peelamedu',
+    shift: 'Morning (5:30 AM - 9:30 AM)',
+    batchStartTime: '05:30 AM',
+    checkIn: '05:25 AM',
+    checkOut: '09:35 AM',
+    status: 'Checked Out',
+    punctuality: 'On Time'
+  },
+  {
+    id: 'C-03',
+    name: 'Suresh R.',
+    role: 'Tournament Training Coach',
+    centerId: 'yuga-kalapatti',
+    shift: 'Evening (4:00 PM - 8:30 PM)',
+    batchStartTime: '04:00 PM',
+    checkIn: '—',
+    checkOut: '—',
+    status: 'Not Checked In',
+    punctuality: '—'
+  },
+  {
+    id: 'C-04',
+    name: 'Vignesh K.',
+    role: 'Head Coach - Youth Cricket',
+    centerId: 'akk-vilankurichi',
+    shift: 'Morning (6:00 AM - 9:30 AM)',
+    batchStartTime: '06:00 AM',
+    checkIn: '06:14 AM',
+    checkOut: '—',
+    status: 'On Duty',
+    punctuality: 'Late'
+  },
+  {
+    id: 'C-05',
+    name: 'Deepak S.',
+    role: 'Badminton Coach (BWF Certified)',
+    centerId: 'ganapathy-partner',
+    shift: 'Evening (4:30 PM - 9:00 PM)',
+    batchStartTime: '04:30 PM',
+    checkIn: '—',
+    checkOut: '—',
+    status: 'Not Checked In',
+    punctuality: '—'
+  }
+];
+
+// ============================================================
+// UTILITY HELPERS
+// ============================================================
+const formatINR = (amount) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0
+  }).format(amount || 0);
+
+const getCurrentTimeString = () =>
+  new Date()
+    .toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+    .toUpperCase();
+
+const parseTimeToMinutes = (t) => {
+  if (!t || t === '—') return null;
+  const match = t.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return null;
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const period = match[3].toUpperCase();
+  if (period === 'PM' && hours !== 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+};
+
+// 10-minute grace window against batch start time
+const evaluatePunctuality = (checkInStr, batchStartStr = '06:00 AM') => {
+  const actual = parseTimeToMinutes(checkInStr);
+  const scheduled = parseTimeToMinutes(batchStartStr);
+  if (actual === null || scheduled === null) return 'On Time';
+  return actual > scheduled + 10 ? 'Late' : 'On Time';
+};
+
+const calculateTotalHours = (checkIn, checkOut) => {
+  const start = parseTimeToMinutes(checkIn);
+  const end = parseTimeToMinutes(checkOut);
+  if (start === null || end === null || end < start) return '—';
+  const diff = end - start;
+  return `${Math.floor(diff / 60)}h ${diff % 60}m`;
+};
+
+const formatWhatsAppPhone = (phone) => {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.length === 10 ? `91${digits}` : digits;
+};
+
+const openWhatsAppFeeReminder = (student, centerName, period = 'December 2026') => {
+  const waNumber = formatWhatsAppPhone(student.phone);
+  const message = `Hi ${student.parentName}, this is a friendly reminder from Rambrothers Academy of Sports (${centerName}). The fee of ${formatINR(student.monthlyFee)} for ${student.name} (${period} - ${student.batch}) is currently pending. Please make the payment at your earliest convenience. Thank you!`;
+  window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+};
+
+const escapeCSV = (value) => {
+  const str = String(value ?? '');
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
+const downloadCSVFile = (filename, headers, rows) => {
+  const csvContent = [
+    headers.map(escapeCSV).join(','),
+    ...rows.map((row) => row.map(escapeCSV).join(','))
+  ].join('\n');
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+// ============================================================
+// MAIN APP COMPONENT
+// ============================================================
+export default function App() {
+  // Navigation State
+  const [activeView, setActiveView] = useState('home'); // 'home' | 'parent' | 'coach' | 'admin'
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Firebase Auth & RBAC Profile State
+  const [authUser, setAuthUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null); // { uid, email, name, role, centerId, coachId, studentId }
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState('signin'); // 'signin' | 'signup'
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authName, setAuthName] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  // Firestore Real-Time Data State
+  const [centers, setCenters] = useState(SEED_CENTERS);
+  const [students, setStudents] = useState([]);
+  const [coaches, setCoaches] = useState([]);
+  const [shiftLogs, setShiftLogs] = useState([]);
+  const [correctionRequests, setCorrectionRequests] = useState([]);
+  const [allUsers, setAllUsers] = useState([]);
+
+  // Portal UI State
+  const [selectedCenter, setSelectedCenter] = useState('all');
+  const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'academies' | 'attendance' | 'fees' | 'coaches' | 'users'
+  const [coachTab, setCoachTab] = useState('clock'); // 'clock' | 'attendance' | 'history'
+  const [searchQuery, setSearchQuery] = useState('');
+  const [liveClock, setLiveClock] = useState(getCurrentTimeString());
+
+  // Modals & Toast
+  const [toast, setToast] = useState(null);
+  const [showAddStudentModal, setShowAddStudentModal] = useState(false);
+  const [showAddAcademyModal, setShowAddAcademyModal] = useState(false);
+  const [academyToDelete, setAcademyToDelete] = useState(null);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [showCorrectionModal, setShowCorrectionModal] = useState(false);
+  const [exportCenter, setExportCenter] = useState('all');
+  const [exportDateRange, setExportDateRange] = useState('December 2026');
+
+  // State for Add Student modal (required by handleAddStudent & modal form)
+  const [newStudent, setNewStudent] = useState({
+    name: '',
+    parentName: '',
+    phone: '',
+    centerId: 'nsc-kalapatti',
+    sport: 'Badminton',
+    batch: 'Beginner',
+    coach: 'TBD',
+    monthlyFee: 2500
+  });
+
+  const [newAcademy, setNewAcademy] = useState({
+    name: '',
+    area: '',
+    address: '',
+    sports: 'Badminton',
+    courts: '',
+    timings: '6:00 AM – 9:00 AM | 4:00 PM – 8:30 PM',
+    headCoach: '',
+    phone: ''
+  });
+
+  const [correctionForm, setCorrectionForm] = useState({
+    date: '2026-12-26',
+    requestedIn: '06:00 AM',
+    requestedOut: '09:30 AM',
+    reason: ''
+  });
+
+  // Live Clock Tick
+  useEffect(() => {
+    const timer = setInterval(() => setLiveClock(getCurrentTimeString()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  const getCenterName = (centerId) => {
+    const c = centers.find((item) => item.id === centerId);
+    return c ? c.fullName : centerId || 'Unassigned';
+  };
+
+  // ============================================================
+  // 1. AUTH STATE LISTENER & PROFILE FETCH
+  // ============================================================
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setAuthUser(user);
+      if (user) {
+        try {
+          const snap = await getDoc(publicDoc('users', user.uid));
+          if (snap.exists()) {
+            setUserProfile({ uid: user.uid, ...snap.data() });
+          } else {
+            setUserProfile(null); // Needs first-time role setup
+          }
+        } catch (err) {
+          console.error('Profile fetch error:', err);
+          setUserProfile(null);
+        }
+      } else {
+        setUserProfile(null);
+      }
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // ============================================================
+  // 2. FIRESTORE REAL-TIME SUBSCRIPTIONS (GUARDED BY AUTH)
+  // ============================================================
+  useEffect(() => {
+    if (!authUser) return;
+
+    const unsubCenters = onSnapshot(
+      publicCol('centers'),
+      (snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setCenters(list);
+        }
+      },
+      (err) => console.error('Centers listener error:', err)
+    );
+
+    const unsubStudents = onSnapshot(
+      publicCol('students'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setStudents(list);
+      },
+      (err) => console.error('Students listener error:', err)
+    );
+
+    const unsubCoaches = onSnapshot(
+      publicCol('coaches'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setCoaches(list);
+      },
+      (err) => console.error('Coaches listener error:', err)
+    );
+
+    const unsubShifts = onSnapshot(
+      publicCol('coach_shifts'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setShiftLogs(list);
+      },
+      (err) => console.error('Shifts listener error:', err)
+    );
+
+    const unsubCorrections = onSnapshot(
+      publicCol('punch_corrections'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setCorrectionRequests(list);
+      },
+      (err) => console.error('Corrections listener error:', err)
+    );
+
+    const unsubUsers = onSnapshot(
+      publicCol('users'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+        setAllUsers(list);
+      },
+      (err) => console.error('Users listener error:', err)
+    );
+
+    return () => {
+      unsubCenters();
+      unsubStudents();
+      unsubCoaches();
+      unsubShifts();
+      unsubCorrections();
+      unsubUsers();
+    };
+  }, [authUser]);
+
+  // ============================================================
+  // AUTH HANDLERS (EMAIL/PASSWORD SIGN IN, SIGN UP, SIGN OUT)
+  // ============================================================
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSubmitting(true);
+    try {
+      if (authMode === 'signin') {
+        const cred = await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        const snap = await getDoc(publicDoc('users', cred.user.uid));
+        if (snap.exists()) {
+          const prof = { uid: cred.user.uid, ...snap.data() };
+          setUserProfile(prof);
+          showToast(`Welcome back, ${prof.name || prof.email}!`);
+        } else {
+          setUserProfile(null);
+          showToast('Signed in! Please complete role setup.', 'info');
+        }
+      } else {
+        const cred = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        const newProfile = {
+          email: cred.user.email,
+          name: authName.trim() || cred.user.email.split('@')[0],
+          role: 'parent', // Safe default; Admin can upgrade role in Users & Roles tab
+          centerId: 'nsc-kalapatti',
+          coachId: '',
+          studentId: '',
+          createdAt: new Date().toISOString()
+        };
+        await setDoc(publicDoc('users', cred.user.uid), newProfile);
+        setUserProfile({ uid: cred.user.uid, ...newProfile });
+        showToast('Account created! Admin can assign your role or link your child.');
+      }
+      setAuthPassword('');
+    } catch (err) {
+      setAuthError(err.message.replace('Firebase:', '').trim());
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setUserProfile(null);
+      setActiveView('home');
+      showToast('Signed out successfully');
+    } catch (err) {
+      showToast('Sign-out failed', 'error');
+    }
+  };
+
+  // First-time seed helper (writes initial centers, students & coaches to Firestore + optional Admin role bootstrap)
+  const handleSeedInitialData = async (claimAdmin = false) => {
+    if (!authUser) return;
+    try {
+      for (const ctr of SEED_CENTERS) {
+        await setDoc(publicDoc('centers', ctr.id), ctr, { merge: true });
+      }
+      for (const s of SEED_STUDENTS) {
+        await setDoc(publicDoc('students', s.id), s, { merge: true });
+      }
+      for (const c of SEED_COACHES) {
+        await setDoc(publicDoc('coaches', c.id), c, { merge: true });
+      }
+      if (claimAdmin) {
+        const adminProfile = {
+          email: authUser.email,
+          name: userProfile?.name || authUser.email.split('@')[0],
+          role: 'admin',
+          centerId: 'all',
+          coachId: '',
+          studentId: '',
+          updatedAt: new Date().toISOString()
+        };
+        await setDoc(publicDoc('users', authUser.uid), adminProfile, { merge: true });
+        setUserProfile({ uid: authUser.uid, ...adminProfile });
+      }
+      showToast('Academy database seeded in Firestore!');
+    } catch (err) {
+      console.error(err);
+      showToast('Error seeding Firestore data', 'error');
+    }
+  };
+
+  // ============================================================
+  // FIRESTORE ACTION HANDLERS
+  // ============================================================
+  const handleToggleAttendance = async (studentId, status) => {
+    try {
+      await updateDoc(publicDoc('students', studentId), { todayStatus: status });
+      showToast(`Attendance marked as ${status}`);
+    } catch (err) {
+      showToast('Failed to update attendance', 'error');
+    }
+  };
+
+  const handleMarkFeePaid = async (student) => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const newEntry = {
+      month: 'December 2026',
+      amount: student.monthlyFee,
+      date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      status: 'Paid',
+      method: 'Direct / UPI'
+    };
+    try {
+      await updateDoc(publicDoc('students', student.id), {
+        feeStatus: 'Paid',
+        lastPaidDate: todayStr,
+        paymentHistory: [newEntry, ...(student.paymentHistory || [])]
+      });
+      showToast(`Fee marked Paid for ${student.name}`);
+    } catch (err) {
+      showToast('Failed to update fee status', 'error');
+    }
+  };
+
+  const handleAddStudent = async (e) => {
+    e.preventDefault();
+    if (!newStudent.name.trim()) return;
+    const id = `RB-${Math.floor(100 + Math.random() * 900)}`;
+    const payload = {
+      id,
+      name: newStudent.name.trim(),
+      parentName: newStudent.parentName.trim() || 'Parent',
+      phone: newStudent.phone.trim(),
+      centerId: newStudent.centerId || (centers[0]?.id ?? 'nsc-kalapatti'),
+      sport: newStudent.sport || 'Badminton',
+      batch: newStudent.batch || 'Beginner',
+      coach: newStudent.coach || 'TBD',
+      todayStatus: 'Present',
+      feeStatus: 'Pending',
+      monthlyFee: Number(newStudent.monthlyFee) || 2500,
+      dueDate: '2026-12-28',
+      lastPaidDate: '',
+      attendanceHistory: [],
+      paymentHistory: []
+    };
+    try {
+      await setDoc(publicDoc('students', id), payload);
+      setShowAddStudentModal(false);
+      setNewStudent({
+        name: '',
+        parentName: '',
+        phone: '',
+        centerId: centers[0]?.id ?? 'nsc-kalapatti',
+        sport: 'Badminton',
+        batch: 'Beginner',
+        coach: 'TBD',
+        monthlyFee: 2500
+      });
+      showToast(`${payload.name} added to Firestore!`);
+    } catch (err) {
+      console.error(err);
+      showToast('Failed to add student', 'error');
+    }
+  };
+
+  const handleAddAcademy = async (e) => {
+    e.preventDefault();
+    if (!newAcademy.name.trim() || !newAcademy.area.trim()) return;
+    const slug = `${newAcademy.area}-${newAcademy.name}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const id = slug || `center-${Date.now()}`;
+    const sportsList = newAcademy.sports
+      .split(',')
+      .map((sp) => sp.trim())
+      .filter(Boolean);
+    const payload = {
+      id,
+      name: newAcademy.name.trim(),
+      area: newAcademy.area.trim(),
+      fullName: `${newAcademy.area.trim()} - ${newAcademy.name.trim()}`,
+      address: newAcademy.address.trim() || `${newAcademy.area.trim()}, Coimbatore`,
+      sports: sportsList.length > 0 ? sportsList : ['Badminton'],
+      courts: newAcademy.courts.trim() || '4 Synthetic Courts',
+      timings: newAcademy.timings.trim() || '6:00 AM – 9:00 AM | 4:00 PM – 8:30 PM',
+      headCoach: newAcademy.headCoach.trim() || 'TBD',
+      phone: newAcademy.phone.trim() || '98422 00000',
+      status: 'Active',
+      createdAt: new Date().toISOString()
+    };
+    try {
+      await setDoc(publicDoc('centers', id), payload);
+      setShowAddAcademyModal(false);
+      setNewAcademy({
+        name: '',
+        area: '',
+        address: '',
+        sports: 'Badminton',
+        courts: '',
+        timings: '6:00 AM – 9:00 AM | 4:00 PM – 8:30 PM',
+        headCoach: '',
+        phone: ''
+      });
+      showToast(`${payload.name} added to Firestore!`);
+    } catch (err) {
+      console.error(err);
+      showToast('Failed to add academy', 'error');
+    }
+  };
+
+  const handleDeleteAcademy = async () => {
+    if (!academyToDelete) return;
+    try {
+      await deleteDoc(publicDoc('centers', academyToDelete.id));
+      if (selectedCenter === academyToDelete.id) setSelectedCenter('all');
+      if (exportCenter === academyToDelete.id) setExportCenter('all');
+      showToast(`${academyToDelete.name} deleted permanently`);
+      setAcademyToDelete(null);
+    } catch (err) {
+      console.error(err);
+      showToast('Failed to delete academy', 'error');
+    }
+  };
+
+  const handleCoachCheckIn = async (coach) => {
+    const now = getCurrentTimeString();
+    const punctuality = evaluatePunctuality(now, coach.batchStartTime || '06:00 AM');
+    try {
+      await updateDoc(publicDoc('coaches', coach.id), {
+        checkIn: now,
+        checkOut: '—',
+        status: 'On Duty',
+        punctuality
+      });
+      await addDoc(publicCol('coach_shifts'), {
+        coachId: coach.id,
+        coachName: coach.name,
+        centerId: coach.centerId,
+        date: new Date().toISOString().split('T')[0],
+        checkIn: now,
+        checkOut: '—',
+        punctuality,
+        status: 'Active'
+      });
+      showToast(`${coach.name} clocked in at ${now} (${punctuality})`);
+    } catch (err) {
+      showToast('Clock-in failed', 'error');
+    }
+  };
+
+  const handleCoachCheckOut = async (coach) => {
+    const now = getCurrentTimeString();
+    try {
+      await updateDoc(publicDoc('coaches', coach.id), {
+        checkOut: now,
+        status: 'Checked Out'
+      });
+      showToast(`${coach.name} clocked out at ${now}`);
+    } catch (err) {
+      showToast('Clock-out failed', 'error');
+    }
+  };
+
+  const handleSubmitCorrection = async (e) => {
+    e.preventDefault();
+    if (!activeCoach) return;
+    try {
+      await addDoc(publicCol('punch_corrections'), {
+        coachId: activeCoach.id,
+        coachName: activeCoach.name,
+        centerId: activeCoach.centerId,
+        date: correctionForm.date,
+        requestedIn: correctionForm.requestedIn,
+        requestedOut: correctionForm.requestedOut,
+        reason: correctionForm.reason.trim() || 'Forgot to punch',
+        status: 'Pending',
+        submittedAt: new Date().toISOString()
+      });
+      setShowCorrectionModal(false);
+      setCorrectionForm({ date: '2026-12-26', requestedIn: '06:00 AM', requestedOut: '09:30 AM', reason: '' });
+      showToast('Missed punch correction submitted for Admin approval');
+    } catch (err) {
+      showToast('Failed to submit request', 'error');
+    }
+  };
+
+  const handleResolveCorrection = async (req, decision) => {
+    try {
+      await updateDoc(publicDoc('punch_corrections', req.id), { status: decision });
+      if (decision === 'Approved') {
+        await updateDoc(publicDoc('coaches', req.coachId), {
+          checkIn: req.requestedIn,
+          checkOut: req.requestedOut,
+          status: req.requestedOut && req.requestedOut !== '—' ? 'Checked Out' : 'On Duty',
+          punctuality: 'Approved'
+        });
+      }
+      showToast(`Correction request ${decision}`);
+    } catch (err) {
+      showToast('Failed to update request', 'error');
+    }
+  };
+
+  const handleUpdateUserRole = async (targetUid, updates) => {
+    try {
+      await updateDoc(publicDoc('users', targetUid), updates);
+      showToast('User role & assignment updated');
+    } catch (err) {
+      showToast('Failed to update user role', 'error');
+    }
+  };
+
+  // ============================================================
+  // DERIVED & FILTERED DATA
+  // ============================================================
+  const filteredStudents = useMemo(() => {
+    return students.filter((s) => {
+      const matchesCenter = selectedCenter === 'all' || s.centerId === selectedCenter;
+      const matchesSearch =
+        (s.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (s.id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (s.sport || '').toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCenter && matchesSearch;
+    });
+  }, [students, selectedCenter, searchQuery]);
+
+  const filteredCoaches = useMemo(() => {
+    return coaches.filter((c) => selectedCenter === 'all' || c.centerId === selectedCenter);
+  }, [coaches, selectedCenter]);
+
+  const metrics = useMemo(() => {
+    const total = filteredStudents.length;
+    const present = filteredStudents.filter((s) => s.todayStatus === 'Present').length;
+    const late = filteredStudents.filter((s) => s.todayStatus === 'Late').length;
+    const attendancePct = total > 0 ? Math.round(((present + late * 0.8) / total) * 100) : 0;
+    const pendingFees = filteredStudents
+      .filter((s) => s.feeStatus !== 'Paid')
+      .reduce((sum, s) => sum + (Number(s.monthlyFee) || 0), 0);
+    const coachesOnDuty = filteredCoaches.filter((c) => c.status === 'On Duty').length;
+    return { total, attendancePct, pendingFees, coachesOnDuty };
+  }, [filteredStudents, filteredCoaches]);
+
+  // Linked Parent Student
+  const linkedStudent = useMemo(() => {
+    if (!userProfile?.studentId) return null;
+    return students.find((s) => s.id === userProfile.studentId) || null;
+  }, [students, userProfile]);
+
+  // Linked Coach Record
+  const activeCoach = useMemo(() => {
+    if (!userProfile) return null;
+    if (userProfile.coachId) {
+      return coaches.find((c) => c.id === userProfile.coachId) || null;
+    }
+    return coaches.find((c) => c.centerId === userProfile.centerId) || coaches[0] || null;
+  }, [coaches, userProfile]);
+
+  const coachCenterStudents = useMemo(() => {
+    const targetCenter = activeCoach?.centerId || userProfile?.centerId;
+    if (!targetCenter) return [];
+    return students.filter((s) => s.centerId === targetCenter);
+  }, [students, activeCoach, userProfile]);
+
+  const coachShifts = useMemo(() => {
+    if (!activeCoach) return [];
+    return shiftLogs.filter((l) => l.coachId === activeCoach.id);
+  }, [shiftLogs, activeCoach]);
+
+  // Export Report Handlers
+  const getExportFilteredData = () => {
+    const expStudents = students.filter((s) => exportCenter === 'all' || s.centerId === exportCenter);
+    const expCoaches = coaches.filter((c) => exportCenter === 'all' || c.centerId === exportCenter);
+    const centerLabel =
+      exportCenter === 'all'
+        ? 'All_Centers'
+        : (centers.find((c) => c.id === exportCenter)?.area || exportCenter).replace(/\s+/g, '_');
+    return { expStudents, expCoaches, centerLabel, dateLabel: exportDateRange.replace(/\s+/g, '_') };
+  };
+
+  const handleExportStudentAttendance = () => {
+    const { expStudents, centerLabel, dateLabel } = getExportFilteredData();
+    const headers = ['Student ID', 'Student Name', 'Center', 'Sport', 'Batch', 'Period', 'Today Status'];
+    const rows = expStudents.map((s) => [
+      s.id,
+      s.name,
+      getCenterName(s.centerId),
+      s.sport,
+      s.batch,
+      exportDateRange,
+      s.todayStatus
+    ]);
+    downloadCSVFile(`RB_Academy_Student_Attendance_${centerLabel}_${dateLabel}.csv`, headers, rows);
+    showToast(`Exported Student Attendance CSV (${expStudents.length} records)`);
+  };
+
+  const handleExportFeesCollection = () => {
+    const { expStudents, centerLabel, dateLabel } = getExportFilteredData();
+    const headers = ['Student ID', 'Student Name', 'Parent Name', 'Phone', 'Center', 'Sport', 'Amount (INR)', 'Status', 'Date'];
+    const rows = expStudents.map((s) => [
+      s.id,
+      s.name,
+      s.parentName,
+      s.phone,
+      getCenterName(s.centerId),
+      `${s.sport} (${s.batch})`,
+      s.monthlyFee,
+      s.feeStatus,
+      s.feeStatus === 'Paid' ? s.lastPaidDate : s.dueDate
+    ]);
+    downloadCSVFile(`RB_Academy_Fees_Collection_${centerLabel}_${dateLabel}.csv`, headers, rows);
+    showToast(`Exported Fees Collection CSV (${expStudents.length} records)`);
+  };
+
+  const handleExportCoachShifts = () => {
+    const { expCoaches, centerLabel, dateLabel } = getExportFilteredData();
+    const headers = ['Coach ID', 'Coach Name', 'Role', 'Center', 'Period', 'In Time', 'Out Time', 'Total Hours', 'Punctuality', 'Status'];
+    const rows = expCoaches.map((c) => [
+      c.id,
+      c.name,
+      c.role,
+      getCenterName(c.centerId),
+      exportDateRange,
+      c.checkIn,
+      c.checkOut,
+      calculateTotalHours(c.checkIn, c.checkOut),
+      c.punctuality || '—',
+      c.status
+    ]);
+    downloadCSVFile(`RB_Academy_Coach_Shifts_${centerLabel}_${dateLabel}.csv`, headers, rows);
+    showToast(`Exported Coach Shifts CSV (${expCoaches.length} records)`);
+  };
+
+  // ============================================================
+  // REUSABLE AUTH & RBAC GUARD COMPONENT
+  // ============================================================
+  const renderPortalAuthGate = (requiredRole, title, subtitle, accentColor) => {
+    if (authLoading) {
+      return (
+        <div className="max-w-md mx-auto py-24 text-center">
+          <Loader2 className="w-8 h-8 animate-spin text-orange-500 mx-auto mb-3" />
+          <p className="text-sm font-semibold text-slate-600">Verifying secure session...</p>
+        </div>
+      );
+    }
+
+    // Not signed in -> Show real Firebase Email/Password Form
+    if (!authUser) {
+      return (
+        <div className="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden mt-6">
+          <div className="bg-slate-950 text-white p-7 text-center">
+            <div className={`w-12 h-12 rounded-xl border flex items-center justify-center mx-auto mb-3 ${accentColor}`}>
+              <Lock className="w-6 h-6" />
+            </div>
+            <h2 className="text-2xl font-black">{title}</h2>
+            <p className="text-sm text-slate-400 mt-1">{subtitle}</p>
+          </div>
+
+          <form onSubmit={handleAuthSubmit} className="p-7 space-y-4">
+            <div className="flex bg-slate-100 p-1 rounded-lg text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('signin');
+                  setAuthError('');
+                }}
+                className={`flex-1 py-2 rounded-md transition-all ${
+                  authMode === 'signin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('signup');
+                  setAuthError('');
+                }}
+                className={`flex-1 py-2 rounded-md transition-all ${
+                  authMode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+
+            {authError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            {authMode === 'signup' && (
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={authName}
+                  onChange={(e) => setAuthName(e.target.value)}
+                  placeholder="e.g., Senthil Kumar"
+                  className="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-orange-500 focus:outline-none text-sm"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Email Address</label>
+              <input
+                type="email"
+                required
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="name@rbacademy.in"
+                className="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-orange-500 focus:outline-none text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Password</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-orange-500 focus:outline-none text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              {authSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {authMode === 'signin' ? 'Sign In Securely' : 'Create Account'}
+            </button>
+
+            <p className="text-[11px] text-center text-slate-500 pt-2">
+              Protected by Firebase Authentication &amp; Role-Based Access Control. New accounts start as <strong>Parent</strong> until upgraded by an Admin.
+            </p>
+          </form>
+        </div>
+      );
+    }
+
+    // Signed in, but no Firestore profile yet -> First-Time Setup screen
+    if (!userProfile) {
+      return (
+        <div className="max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 shadow-lg p-8 mt-8 text-center">
+          <UserCog className="w-12 h-12 text-orange-500 mx-auto mb-3" />
+          <h2 className="text-2xl font-black text-slate-900">Complete Your Role Setup</h2>
+          <p className="text-sm text-slate-600 mt-2 mb-6">
+            Signed in as <strong>{authUser.email}</strong>, but no academy role profile was found in Firestore yet. If this is a brand-new database, seed the academy data and assign yourself as Admin.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              onClick={() => handleSeedInitialData(true)}
+              className="px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-bold text-sm"
+            >
+              Seed Academy Data &amp; Make Me Admin
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // Signed in, wrong role -> Access Denied Guard
+    if (userProfile.role !== requiredRole) {
+      return (
+        <div className="max-w-lg mx-auto bg-white rounded-2xl border border-rose-200 shadow-lg p-8 mt-8 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+            <XCircle className="w-8 h-8" />
+          </div>
+          <h2 className="text-2xl font-black text-slate-900">Access Restricted</h2>
+          <p className="text-sm text-slate-600 mt-2">
+            You are signed in as <strong>{userProfile.email}</strong> with role{' '}
+            <span className="px-2 py-0.5 rounded bg-slate-100 font-bold uppercase text-xs">
+              {userProfile.role}
+            </span>
+            . This portal requires <strong>{requiredRole.toUpperCase()}</strong> access.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3 justify-center">
+            <button
+              onClick={() => setActiveView(userProfile.role)}
+              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm"
+            >
+              Go to My {userProfile.role.charAt(0).toUpperCase() + userProfile.role.slice(1)} Portal
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" /> Sign Out
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return null; // Authorized!
+  };
+
+  // ============================================================
+  // RENDER
+  // ============================================================
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col">
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl border border-slate-700">
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          )}
+          <span className="text-sm font-medium">{toast.message}</span>
+        </div>
+      )}
+
+      {/* Navigation Bar */}
+      <header className="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 text-white print:hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 md:h-20">
+            <button onClick={() => setActiveView('home')} className="flex items-center gap-3 text-left group">
+              <RbAcademyLogo className="w-11 h-11" />
+              <div>
+                <div className="font-extrabold tracking-tight text-base md:text-lg leading-tight">RAMBROTHERS</div>
+                <div className="text-[10px] md:text-xs font-semibold tracking-widest text-orange-400 uppercase">
+                  Academy of Sports
+                </div>
+              </div>
+            </button>
+
+            {/* Desktop Nav */}
+            <nav className="hidden md:flex items-center gap-2">
+              <button
+                onClick={() => setActiveView('home')}
+                className={`px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                  activeView === 'home' ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800/60'
+                }`}
+              >
+                Academy Home
+              </button>
+              <button
+                onClick={() => setActiveView('parent')}
+                className={`px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors ${
+                  activeView === 'parent'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'text-slate-300 hover:bg-slate-800/60'
+                }`}
+              >
+                <Users className="w-4 h-4" /> Parent Portal
+              </button>
+              <button
+                onClick={() => setActiveView('coach')}
+                className={`px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors ${
+                  activeView === 'coach'
+                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                    : 'text-slate-300 hover:bg-slate-800/60'
+                }`}
+              >
+                <KeyRound className="w-4 h-4" /> Coach Portal
+              </button>
+              <button
+                onClick={() => setActiveView('admin')}
+                className={`px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors ${
+                  activeView === 'admin'
+                    ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                    : 'text-slate-300 hover:bg-slate-800/60'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" /> Admin Portal
+              </button>
+              {authUser && (
+                <button
+                  onClick={handleSignOut}
+                  className="ml-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Sign Out
+                </button>
+              )}
+            </nav>
+
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Nav */}
+        {mobileMenuOpen && (
+          <div className="md:hidden bg-slate-900 border-b border-slate-800 px-4 py-3 space-y-2">
+            {[
+              { id: 'home', label: 'Academy Home' },
+              { id: 'parent', label: 'Parent Portal' },
+              { id: 'coach', label: 'Coach Portal' },
+              { id: 'admin', label: 'Admin Portal' }
+            ].map((item) => (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setActiveView(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold ${
+                  activeView === item.id ? 'bg-slate-800 text-white' : 'text-slate-300'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+            {authUser && (
+              <button
+                onClick={handleSignOut}
+                className="w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold text-rose-400"
+              >
+                Sign Out ({authUser.email})
+              </button>
+            )}
+          </div>
+        )}
+      </header>
+
+      <main className="flex-1">
+        {/* ================= VIEW 1: ACADEMY HOME PAGE ================= */}
+        {activeView === 'home' && (
+          <div>
+            {/* 1. Hero Section (Matches image_4a5ad5.png) */}
+            <section className="relative bg-[#020617] text-white overflow-hidden border-b border-slate-900">
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-orange-500/15 via-[#020617] to-emerald-950/25 pointer-events-none" />
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 relative">
+                <div className="max-w-4xl">
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 text-amber-400 text-[11px] font-extrabold uppercase tracking-widest mb-7">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    Coimbatore&apos;s Premier Multi-Location Sports Academy
+                  </div>
+                  <h1 className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight leading-[1.05] mb-6">
+                    Rambrothers <span className="text-amber-400">Academy</span> of
+                    <br />
+                    Sports
+                  </h1>
+                  <p className="text-base sm:text-lg md:text-xl text-slate-300 leading-relaxed max-w-2xl mb-9">
+                    Structured Badminton Coaching for Kids & Adults in Coimbatore. From first grip to tournament readiness across Beginner, Intermediate, and Professional batches. Led by BWF-certified coaches for kids, adults, and tournament-level athletes.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <button
+                      onClick={() => setActiveView('parent')}
+                      className="px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center gap-2 shadow-[0_0_28px_rgba(16,185,129,0.35)] transition-all"
+                    >
+                      <Users className="w-4 h-4" /> Open Parent Portal <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setActiveView('admin')}
+                      className="px-6 py-3.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold text-sm flex items-center gap-2 shadow-[0_0_28px_rgba(249,115,22,0.35)] transition-all"
+                    >
+                      <ShieldCheck className="w-4 h-4" /> Admin &amp; Coach Login
+                    </button>
+                    <button
+                      onClick={() => setActiveView('coach')}
+                      className="px-5 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold text-sm flex items-center gap-2 transition-all"
+                    >
+                      <KeyRound className="w-4 h-4" /> Coach Check-In
+                    </button>
+                  </div>
+                </div>
+
+                {/* Stats Strip */}
+                <div className="mt-16 pt-10 border-t border-slate-800/80 grid grid-cols-2 md:grid-cols-4 gap-8">
+                  <div>
+                    <div className="text-3xl md:text-4xl font-black text-white">{centers.length}</div>
+                    <div className="text-xs sm:text-sm text-slate-400 mt-1">Coimbatore Centers</div>
+                  </div>
+                  <div>
+                    <div className="text-3xl md:text-4xl font-black text-amber-400">100+</div>
+                    <div className="text-xs sm:text-sm text-slate-400 mt-1">Active Students</div>
+                  </div>
+                  <div>
+                    <div className="text-3xl md:text-4xl font-black text-emerald-400">BWF</div>
+                    <div className="text-xs sm:text-sm text-slate-400 mt-1">Certified Coaches</div>
+                  </div>
+                  <div>
+                    <div className="text-3xl md:text-4xl font-black text-white">1</div>
+                    <div className="text-xs sm:text-sm text-slate-400 mt-1">Core Sports Programs</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 2. About Section + Bento Batch Cards (Matches image_4a5ab3.png) */}
+            <section className="py-20 bg-white">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="grid lg:grid-cols-12 gap-10 items-center">
+                  <div className="lg:col-span-6 space-y-5">
+                    <div className="text-xs font-extrabold uppercase tracking-widest text-orange-500">
+                      About RB Academy of Sports
+                    </div>
+                    <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-950 tracking-tight leading-[1.1]">
+                      Building Champions with Discipline &amp; Structured Coaching
+                    </h2>
+                    <p className="text-slate-600 text-base sm:text-lg leading-relaxed">
+                      At Rambrothers Academy of Sports, we believe every player deserves world-class fundamentals regardless of age. Our structured batches for <strong className="text-slate-900">Beginner</strong>, <strong className="text-slate-900">Intermediate</strong>, and <strong className="text-slate-900">Advanced</strong> levels ensure progressive skill development, agility training, and match temperament.
+                    </p>
+                    <ul className="space-y-3 pt-2 text-sm sm:text-base text-slate-700 font-medium">
+                      <li className="flex items-center gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                        BWF-Certified Badminton coaching staff with international drills
+                      </li>
+                      <li className="flex items-center gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                        Real-time Parent Portal for attendance &amp; fee tracking
+                      </li>
+                      <li className="flex items-center gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                        Seamless multi-center coach management &amp; shift tracking
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="bg-[#020617] text-white rounded-2xl p-6 flex flex-col justify-between min-h-[168px]">
+                      <Award className="w-7 h-7 text-orange-400 mb-6" />
+                      <div>
+                        <h3 className="text-xl font-extrabold">Beginner Batch</h3>
+                        <p className="text-sm text-slate-300 mt-1.5 leading-relaxed">
+                          Grip, footwork basics, stance &amp; fun coordination drills.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="bg-emerald-600 text-white rounded-2xl p-6 flex flex-col justify-between min-h-[168px]">
+                      <Activity className="w-7 h-7 text-emerald-100 mb-6" />
+                      <div>
+                        <h3 className="text-xl font-extrabold">Intermediate</h3>
+                        <p className="text-sm text-emerald-50 mt-1.5 leading-relaxed">
+                          Tactical rallies, stamina building &amp; match play.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-2 bg-orange-500 text-slate-950 rounded-2xl p-6 flex items-center justify-between gap-4 min-h-[132px]">
+                      <div>
+                        <h3 className="text-xl sm:text-2xl font-black">Advanced &amp; Tournament</h3>
+                        <p className="text-sm sm:text-base text-slate-900/85 font-medium mt-1">
+                          High-intensity conditioning for district &amp; state events.
+                        </p>
+                      </div>
+                      <Trophy className="w-12 h-12 text-amber-700/60 shrink-0 hidden sm:block" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 3. Multi-Location Network Centers Grid (Matches image_4a5a93.png) */}
+            <section className="py-20 bg-slate-100/90 border-y border-slate-200">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="text-center max-w-2xl mx-auto mb-12">
+                  <span className="text-emerald-600 font-extrabold text-xs uppercase tracking-widest">
+                    Multi-Location Network
+                  </span>
+                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-950 mt-2 tracking-tight">
+                    Our Coaching Centers in Coimbatore
+                  </h2>
+                </div>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {centers.map((c, idx) => {
+                    const isHighlighted = idx === centers.length - 1 && centers.length % 3 === 2;
+                    return (
+                      <div
+                        key={c.id}
+                        className={`bg-white rounded-2xl p-6 shadow-sm transition-all flex flex-col justify-between ${
+                          isHighlighted
+                            ? 'border-2 border-amber-400/80 shadow-md'
+                            : 'border border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between mb-4">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#020617] text-white text-xs font-bold">
+                              <MapPin className="w-3.5 h-3.5 text-orange-400" /> {c.area}
+                            </span>
+                            <Building2 className="w-5 h-5 text-slate-300" />
+                          </div>
+                          <h3 className="text-xl font-extrabold text-slate-950 mb-1">{c.name}</h3>
+                          <p className="text-xs text-slate-500 mb-4">{c.address}</p>
+                          <div className="flex flex-wrap gap-2 mb-5">
+                            {(c.sports || []).map((sp) => (
+                              <span
+                                key={sp}
+                                className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold"
+                              >
+                                {sp}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="pt-4 border-t border-slate-100 space-y-2 text-sm text-slate-700">
+                          <div className="flex items-start gap-2.5">
+                            <Clock className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
+                            <span>{c.timings}</span>
+                          </div>
+                          <div className="flex items-start gap-2.5">
+                            <UserCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>{c.headCoach}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
+            {/* 4. Programs Offered (Matches image_4a5a5d.png) */}
+            <section className="py-20 bg-[#020617] text-white">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="text-center max-w-2xl mx-auto mb-12">
+                  <span className="text-amber-400 font-extrabold text-xs uppercase tracking-widest">
+                    Structured Training
+                  </span>
+                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white mt-2 tracking-tight">
+                    Programs Offered
+                  </h2>
+                </div>
+                <div className="grid md:grid-cols-3 gap-6">
+                  <div className="bg-slate-900/70 rounded-2xl p-7 border border-orange-500/40 flex flex-col justify-between">
+                    <div>
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-amber-400 mb-3">
+                        ₹2,500 – ₹3,000 / MO
+                      </div>
+                      <h3 className="text-2xl font-extrabold text-white mb-3">
+                        Badminton Coaching (Kids &amp; College Students)
+                      </h3>
+                      <p className="text-sm text-slate-300 leading-relaxed mb-6">
+                        Age-appropriate batches focusing on footwork, strokes, agility, and competitive play across synthetic and wooden courts.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveView('parent')}
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-400 hover:text-emerald-300 w-fit"
+                    >
+                      View Student Portal <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="bg-slate-900/70 rounded-2xl p-7 border border-emerald-500/40 flex flex-col justify-between">
+                    <div>
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-amber-400 mb-3">
+                        ₹3,000 – ₹4,000 / MO
+                      </div>
+                      <h3 className="text-2xl font-extrabold text-white mb-3">
+                        Adult Personal Coaching
+                      </h3>
+                      <p className="text-sm text-slate-300 leading-relaxed mb-6">
+                        Engaged on Fitness and proper game session.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveView('parent')}
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-400 hover:text-emerald-300 w-fit"
+                    >
+                      View Student Portal <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="bg-slate-900/70 rounded-2xl p-7 border border-amber-500/40 flex flex-col justify-between">
+                    <div>
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-amber-400 mb-3">
+                        INVITATION / ASSESSMENT
+                      </div>
+                      <h3 className="text-2xl font-extrabold text-white mb-3">
+                        Tournament Training
+                      </h3>
+                      <p className="text-sm text-slate-300 leading-relaxed mb-6">
+                        High-performance conditioning, match simulation, and mental toughness coaching for district and state-level competitors.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveView('parent')}
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-400 hover:text-emerald-300 w-fit"
+                    >
+                      View Student Portal <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ================= VIEW 2: PARENT PORTAL (RBAC: parent) ================= */}
+        {activeView === 'parent' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            {renderPortalAuthGate(
+              'parent',
+              'Parent Portal Login',
+              'Sign in to view your child’s attendance & fees',
+              'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+            ) || (
+              <div className="space-y-6">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase">Parent Portal</span>
+                    <span className="ml-3 text-sm text-slate-600">Signed in as <strong>{userProfile.name || userProfile.email}</strong></span>
+                  </div>
+                  <button onClick={handleSignOut} className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm font-semibold flex items-center gap-1.5">
+                    <LogOut className="w-4 h-4" /> Sign Out
+                  </button>
+                </div>
+
+                {!linkedStudent ? (
+                  <div className="bg-white rounded-2xl border border-amber-200 p-10 text-center">
+                    <AlertCircle className="w-10 h-10 text-amber-500 mx-auto mb-3" />
+                    <h3 className="text-xl font-bold text-slate-900">No Student Linked Yet</h3>
+                    <p className="text-sm text-slate-600 mt-1 max-w-md mx-auto">
+                      Your account is verified, but an Admin has not linked your child’s Student ID yet. Please ask the academy office to link your account (<code>{userProfile.email}</code>).
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="bg-slate-950 text-white rounded-2xl p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                      <div>
+                        <div className="text-xs font-bold text-emerald-400 uppercase">ID: {linkedStudent.id}</div>
+                        <h2 className="text-3xl font-black mt-0.5">{linkedStudent.name}</h2>
+                        <p className="text-slate-300 text-sm mt-1">{getCenterName(linkedStudent.centerId)}</p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-4 bg-slate-900 p-4 rounded-xl border border-slate-800">
+                        <div><div className="text-[11px] uppercase text-slate-400">Sport</div><div className="font-bold">{linkedStudent.sport}</div></div>
+                        <div><div className="text-[11px] uppercase text-slate-400">Batch</div><div className="font-bold text-orange-400">{linkedStudent.batch}</div></div>
+                        <div><div className="text-[11px] uppercase text-slate-400">Coach</div><div className="font-bold text-emerald-400">{linkedStudent.coach}</div></div>
+                      </div>
+                    </div>
+
+                    <div className="grid lg:grid-cols-2 gap-6">
+                      <div className="bg-white rounded-2xl border border-slate-200 p-6">
+                        <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><Calendar className="w-5 h-5 text-emerald-500" /> Attendance Status</h3>
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between mb-4">
+                          <span className="font-bold text-sm">Today</span>
+                          <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                            linkedStudent.todayStatus === 'Present' ? 'bg-emerald-100 text-emerald-800' :
+                            linkedStudent.todayStatus === 'Late' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
+                          }`}>{linkedStudent.todayStatus}</span>
+                        </div>
+                        <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                          {(linkedStudent.attendanceHistory || []).map((d, i) => (
+                            <div key={i} className="p-2 rounded-lg text-center border text-xs font-semibold bg-slate-50">
+                              <div className="text-[10px] text-slate-500">{d.date}</div>
+                              <div>{d.status}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-2xl border border-slate-200 p-6">
+                        <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><IndianRupee className="w-5 h-5 text-orange-500" /> Fees Collection</h3>
+                        <div className="p-5 rounded-xl border bg-orange-50 border-orange-200 flex items-center justify-between mb-4">
+                          <div>
+                            <div className="text-xs font-bold uppercase text-slate-600">Monthly Tuition</div>
+                            <div className="text-3xl font-black text-slate-900">{formatINR(linkedStudent.monthlyFee)}</div>
+                          </div>
+                          <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                            linkedStudent.feeStatus === 'Paid' ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'
+                          }`}>{linkedStudent.feeStatus}</span>
+                        </div>
+                        <div className="space-y-2">
+                          {(linkedStudent.paymentHistory || []).map((p, i) => (
+                            <div key={i} className="flex justify-between text-sm py-2 border-b border-slate-100">
+                              <span className="font-medium">{p.month}</span>
+                              <span className="font-bold">{formatINR(p.amount)}</span>
+                              <span className="text-emerald-600 font-semibold">{p.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= VIEW 3: COACH PORTAL (RBAC: coach) ================= */}
+        {activeView === 'coach' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            {renderPortalAuthGate(
+              'coach',
+              'Coach Portal Login',
+              'Sign in with your academy email to clock in & mark attendance',
+              'bg-sky-500/20 border-sky-500/40 text-sky-400'
+            ) || (
+              <div className="space-y-6">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-bold uppercase">Coach Portal</span>
+                    <span className="ml-3 text-sm text-slate-600">
+                      Coach: <strong>{activeCoach?.name || userProfile.name}</strong> • {getCenterName(activeCoach?.centerId || userProfile.centerId)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-sm font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg">{liveClock}</span>
+                    <button onClick={() => setShowCorrectionModal(true)} className="px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                      Request Punch Correction
+                    </button>
+                  </div>
+                </div>
+
+                {/* Coach Tabs */}
+                <div className="flex gap-2">
+                  {[
+                    { id: 'clock', label: 'Clock In / Out' },
+                    { id: 'attendance', label: 'Mark Batch Attendance' },
+                    { id: 'history', label: 'Shift History' }
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => setCoachTab(t.id)}
+                      className={`px-4 py-2 rounded-lg text-sm font-bold ${
+                        coachTab === t.id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {coachTab === 'clock' && activeCoach && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center max-w-xl mx-auto shadow-sm">
+                    <div className="text-xs font-bold uppercase text-slate-500">Scheduled Start: {activeCoach.batchStartTime || '06:00 AM'} (10-min grace window)</div>
+                    <div className="text-5xl font-black font-mono text-slate-900 my-4">{liveClock}</div>
+                    <div className="flex items-center justify-center gap-3 mb-6">
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                        activeCoach.status === 'On Duty' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'
+                      }`}>{activeCoach.status}</span>
+                      {activeCoach.punctuality && activeCoach.punctuality !== '—' && (
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                          activeCoach.punctuality === 'Late' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                        }`}>{activeCoach.punctuality}</span>
+                      )}
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                      <button
+                        onClick={() => handleCoachCheckIn(activeCoach)}
+                        disabled={activeCoach.status === 'On Duty'}
+                        className="px-8 py-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-base"
+                      >
+                        Clock In Now
+                      </button>
+                      <button
+                        onClick={() => handleCoachCheckOut(activeCoach)}
+                        disabled={activeCoach.status !== 'On Duty'}
+                        className="px-8 py-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-base"
+                      >
+                        Clock Out Now
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {coachTab === 'attendance' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="px-5 py-3.5 font-bold">Student</th>
+                            <th className="px-5 py-3.5 font-bold">Sport &amp; Batch</th>
+                            <th className="px-5 py-3.5 font-bold">Today’s Attendance</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {coachCenterStudents.map((s) => (
+                            <tr key={s.id}>
+                              <td className="px-5 py-4 font-bold">{s.name}</td>
+                              <td className="px-5 py-4 text-slate-600">{s.sport} ({s.batch})</td>
+                              <td className="px-5 py-4">
+                                <div className="flex gap-1.5">
+                                  {['Present', 'Absent', 'Late'].map((st) => (
+                                    <button
+                                      key={st}
+                                      onClick={() => handleToggleAttendance(s.id, st)}
+                                      className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                                        s.todayStatus === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                                      }`}
+                                    >
+                                      {st}
+                                    </button>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {coachTab === 'history' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                        <tr>
+                          <th className="px-5 py-3.5 font-bold">Date</th>
+                          <th className="px-5 py-3.5 font-bold">In Time</th>
+                          <th className="px-5 py-3.5 font-bold">Out Time</th>
+                          <th className="px-5 py-3.5 font-bold">Punctuality</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {coachShifts.length === 0 ? (
+                          <tr><td colSpan={4} className="px-5 py-8 text-center text-slate-500">No shift logs recorded yet.</td></tr>
+                        ) : coachShifts.map((l) => (
+                          <tr key={l.id}>
+                            <td className="px-5 py-3.5">{l.date}</td>
+                            <td className="px-5 py-3.5 font-mono font-bold text-emerald-700">{l.checkIn}</td>
+                            <td className="px-5 py-3.5 font-mono">{l.checkOut}</td>
+                            <td className="px-5 py-3.5 font-bold">{l.punctuality}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= VIEW 4: ADMIN PORTAL (RBAC: admin) ================= */}
+        {activeView === 'admin' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            {renderPortalAuthGate(
+              'admin',
+              'Admin Portal Login',
+              'Restricted to Rambrothers Academy Administrators',
+              'bg-orange-500/20 border-orange-500/40 text-orange-400'
+            ) || (
+              <div className="space-y-6">
+                {/* Print Header */}
+                <div className="hidden print:block border-b-2 border-slate-900 pb-4 mb-6">
+                  <h1 className="text-2xl font-black">Rambrothers Academy of Sports</h1>
+                  <p className="text-sm text-slate-600">
+                    Admin Report • {exportDateRange} • {selectedCenter === 'all' ? 'All Centers' : getCenterName(selectedCenter)}
+                  </p>
+                </div>
+
+                {/* Admin Top Bar */}
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:hidden">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold uppercase">Admin Portal</span>
+                    <select
+                      value={selectedCenter}
+                      onChange={(e) => setSelectedCenter(e.target.value)}
+                      className="px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-semibold bg-slate-50"
+                    >
+                      <option value="all">All Centers (Coimbatore)</option>
+                      {centers.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => {
+                        setExportCenter(selectedCenter);
+                        setShowExportModal(true);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-1.5"
+                    >
+                      <Download className="w-4 h-4" /> Export Reports
+                    </button>
+                    <button
+                      onClick={() => setShowAddStudentModal(true)}
+                      className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4" /> Add Student
+                    </button>
+                  </div>
+                </div>
+
+                {/* Metrics */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                    <div className="text-xs font-bold uppercase text-slate-500">Students</div>
+                    <div className="text-3xl font-black mt-1">{metrics.total}</div>
+                  </div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                    <div className="text-xs font-bold uppercase text-slate-500">Attendance</div>
+                    <div className="text-3xl font-black text-emerald-600 mt-1">{metrics.attendancePct}%</div>
+                  </div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                    <div className="text-xs font-bold uppercase text-slate-500">Pending Fees</div>
+                    <div className="text-3xl font-black text-orange-600 mt-1">{formatINR(metrics.pendingFees)}</div>
+                  </div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                    <div className="text-xs font-bold uppercase text-slate-500">Coaches On-Duty</div>
+                    <div className="text-3xl font-black mt-1">{metrics.coachesOnDuty}</div>
+                  </div>
+                </div>
+
+                {/* Admin Tabs */}
+                <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2 print:hidden">
+                  {[
+                    { id: 'overview', label: 'Overview' },
+                    { id: 'academies', label: `Academies (${centers.length})` },
+                    { id: 'attendance', label: 'Student Attendance' },
+                    { id: 'fees', label: 'Fees Collection' },
+                    { id: 'coaches', label: 'Coach Logs & Approvals' },
+                    { id: 'users', label: 'Users & Roles' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setAdminTab(tab.id)}
+                      className={`px-4 py-2 rounded-lg text-sm font-bold ${
+                        adminTab === tab.id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {adminTab === 'academies' && (
+                  <div className="space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200">
+                      <div>
+                        <h3 className="font-bold text-lg text-slate-900">Manage Academies &amp; Centers</h3>
+                        <p className="text-sm text-slate-500">Add new branches or remove old facilities. Changes sync live across the home page and all portals.</p>
+                      </div>
+                      <button
+                        onClick={() => setShowAddAcademyModal(true)}
+                        className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-bold text-sm flex items-center gap-1.5 shrink-0"
+                      >
+                        <Plus className="w-4 h-4" /> Add New Academy
+                      </button>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {centers.map((c) => {
+                        const studentCount = students.filter((s) => s.centerId === c.id).length;
+                        const coachCount = coaches.filter((co) => co.centerId === c.id).length;
+                        return (
+                          <div key={c.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+                            <div>
+                              <div className="flex items-center justify-between mb-3">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 text-white text-xs font-bold">
+                                  <MapPin className="w-3.5 h-3.5 text-orange-400" /> {c.area}
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">
+                                  {c.status || 'Active'}
+                                </span>
+                              </div>
+                              <h4 className="text-lg font-bold text-slate-900">{c.name}</h4>
+                              <p className="text-xs text-slate-500 mt-1 mb-3">{c.address}</p>
+                              <div className="flex flex-wrap gap-1.5 mb-3">
+                                {(c.sports || []).map((sp) => (
+                                  <span key={sp} className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+                                    {sp}
+                                  </span>
+                                ))}
+                              </div>
+                              <div className="space-y-1 text-xs text-slate-600 border-t border-slate-100 pt-3">
+                                <div><strong>Courts:</strong> {c.courts || '—'}</div>
+                                <div><strong>Timings:</strong> {c.timings || '—'}</div>
+                                <div><strong>Phone:</strong> {c.phone || '—'}</div>
+                              </div>
+                            </div>
+
+                            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                              <div className="text-xs font-semibold text-slate-600">
+                                {studentCount} Students • {coachCount} Coaches
+                              </div>
+                              <button
+                                onClick={() => setAcademyToDelete(c)}
+                                className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Delete
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'overview' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div>
+                      <h3 className="font-bold text-lg">Database Status: Live Firestore</h3>
+                      <p className="text-sm text-slate-500">Academies: {centers.length} • Students: {students.length} • Coaches: {coaches.length} • Registered Accounts: {allUsers.length}</p>
+                    </div>
+                    <button
+                      onClick={() => handleSeedInitialData(false)}
+                      className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+                    >
+                      Re-seed Sample Students/Coaches
+                    </button>
+                  </div>
+                )}
+
+                {adminTab === 'attendance' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="px-5 py-3.5 font-bold">Student</th>
+                            <th className="px-5 py-3.5 font-bold">Center</th>
+                            <th className="px-5 py-3.5 font-bold">Today’s Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredStudents.map((s) => (
+                            <tr key={s.id}>
+                              <td className="px-5 py-4 font-bold">{s.name} <span className="text-xs font-normal text-slate-400">({s.id})</span></td>
+                              <td className="px-5 py-4 text-slate-600">{getCenterName(s.centerId)}</td>
+                              <td className="px-5 py-4">
+                                <div className="flex gap-1.5">
+                                  {['Present', 'Absent', 'Late'].map((st) => (
+                                    <button
+                                      key={st}
+                                      onClick={() => handleToggleAttendance(s.id, st)}
+                                      className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                                        s.todayStatus === st ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+                                      }`}
+                                    >
+                                      {st}
+                                    </button>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'fees' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="px-5 py-3.5 font-bold">Student</th>
+                            <th className="px-5 py-3.5 font-bold">Amount</th>
+                            <th className="px-5 py-3.5 font-bold">Status</th>
+                            <th className="px-5 py-3.5 font-bold">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredStudents.map((s) => (
+                            <tr key={s.id}>
+                              <td className="px-5 py-4"><div className="font-bold">{s.name}</div><div className="text-xs text-slate-500">{s.phone}</div></td>
+                              <td className="px-5 py-4 font-bold">{formatINR(s.monthlyFee)}</td>
+                              <td className="px-5 py-4">
+                                <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                                  s.feeStatus === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'
+                                }`}>{s.feeStatus}</span>
+                              </td>
+                              <td className="px-5 py-4">
+                                {s.feeStatus !== 'Paid' && (
+                                  <div className="flex gap-2">
+                                    <button onClick={() => handleMarkFeePaid(s)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Mark Paid</button>
+                                    <button
+                                      onClick={() => openWhatsAppFeeReminder(s, getCenterName(s.centerId))}
+                                      className="px-3 py-1.5 rounded-lg bg-green-50 text-green-700 border border-green-200 text-xs font-bold flex items-center gap-1"
+                                    >
+                                      <Bell className="w-3.5 h-3.5" /> Remind
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'coaches' && (
+                  <div className="space-y-6">
+                    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="px-5 py-3.5 font-bold">Coach</th>
+                            <th className="px-5 py-3.5 font-bold">In / Out</th>
+                            <th className="px-5 py-3.5 font-bold">Punctuality</th>
+                            <th className="px-5 py-3.5 font-bold">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredCoaches.map((c) => (
+                            <tr key={c.id}>
+                              <td className="px-5 py-4"><div className="font-bold">{c.name}</div><div className="text-xs text-slate-500">{getCenterName(c.centerId)}</div></td>
+                              <td className="px-5 py-4 font-mono">{c.checkIn} / {c.checkOut}</td>
+                              <td className="px-5 py-4 font-bold">{c.punctuality || '—'}</td>
+                              <td className="px-5 py-4">{c.status}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Missed Punch Approval Queue */}
+                    <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                      <h3 className="font-bold text-base mb-3 flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-orange-500" /> Missed Punch Approval Queue</h3>
+                      {correctionRequests.length === 0 ? (
+                        <p className="text-sm text-slate-500">No pending correction requests.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {correctionRequests.map((req) => (
+                            <div key={req.id} className="p-3 rounded-xl bg-slate-50 border flex flex-wrap items-center justify-between gap-3">
+                              <div className="text-sm">
+                                <strong>{req.coachName}</strong> ({req.date}) — {req.requestedIn} to {req.requestedOut} • <span className="text-slate-500">{req.reason}</span>
+                              </div>
+                              {req.status === 'Pending' ? (
+                                <div className="flex gap-2">
+                                  <button onClick={() => handleResolveCorrection(req, 'Approved')} className="px-3 py-1 rounded bg-emerald-600 text-white text-xs font-bold">Approve</button>
+                                  <button onClick={() => handleResolveCorrection(req, 'Rejected')} className="px-3 py-1 rounded bg-rose-600 text-white text-xs font-bold">Reject</button>
+                                </div>
+                              ) : (
+                                <span className="text-xs font-bold text-slate-600">{req.status}</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'users' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="px-5 py-3.5 font-bold">User</th>
+                            <th className="px-5 py-3.5 font-bold">Role</th>
+                            <th className="px-5 py-3.5 font-bold">Link Center (Coach)</th>
+                            <th className="px-5 py-3.5 font-bold">Link Student (Parent)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {allUsers.map((u) => (
+                            <tr key={u.uid}>
+                              <td className="px-5 py-4"><div className="font-bold">{u.name}</div><div className="text-xs text-slate-500">{u.email}</div></td>
+                              <td className="px-5 py-4">
+                                <select
+                                  value={u.role}
+                                  onChange={(e) => handleUpdateUserRole(u.uid, { role: e.target.value })}
+                                  className="px-2.5 py-1.5 rounded-lg border text-xs font-bold bg-slate-50"
+                                >
+                                  <option value="parent">parent</option>
+                                  <option value="coach">coach</option>
+                                  <option value="admin">admin</option>
+                                </select>
+                              </td>
+                              <td className="px-5 py-4">
+                                <select
+                                  value={u.centerId || ''}
+                                  onChange={(e) => handleUpdateUserRole(u.uid, { centerId: e.target.value })}
+                                  className="px-2.5 py-1.5 rounded-lg border text-xs bg-white"
+                                >
+                                  <option value="">—</option>
+                                  {centers.map((c) => <option key={c.id} value={c.id}>{c.area} - {c.name}</option>)}
+                                </select>
+                              </td>
+                              <td className="px-5 py-4">
+                                <select
+                                  value={u.studentId || ''}
+                                  onChange={(e) => handleUpdateUserRole(u.uid, { studentId: e.target.value })}
+                                  className="px-2.5 py-1.5 rounded-lg border text-xs bg-white"
+                                >
+                                  <option value="">—</option>
+                                  {students.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.id})</option>)}
+                                </select>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Add Student Modal */}
+      {showAddStudentModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form onSubmit={handleAddStudent} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold text-lg">Add New Student</h3>
+              <button type="button" onClick={() => setShowAddStudentModal(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <input required placeholder="Student Name" value={newStudent.name} onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            <input placeholder="Parent Name" value={newStudent.parentName} onChange={(e) => setNewStudent({ ...newStudent, parentName: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            <input placeholder="Parent Phone (10 digits)" value={newStudent.phone} onChange={(e) => setNewStudent({ ...newStudent, phone: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            <select value={newStudent.centerId} onChange={(e) => setNewStudent({ ...newStudent, centerId: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm">
+              {centers.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+            </select>
+            <input type="number" placeholder="Monthly Fee (INR)" value={newStudent.monthlyFee} onChange={(e) => setNewStudent({ ...newStudent, monthlyFee: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">Save Student to Firestore</button>
+          </form>
+        </div>
+      )}
+
+      {/* Add New Academy Modal */}
+      {showAddAcademyModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form onSubmit={handleAddAcademy} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-3.5 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold text-lg text-slate-900">Add New Academy / Center</h3>
+              <button type="button" onClick={() => setShowAddAcademyModal(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Academy / Center Name *</label>
+              <input
+                required
+                placeholder="e.g., Smash Arena"
+                value={newAcademy.name}
+                onChange={(e) => setNewAcademy({ ...newAcademy, name: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Area / Location *</label>
+              <input
+                required
+                placeholder="e.g., Saravanampatti"
+                value={newAcademy.area}
+                onChange={(e) => setNewAcademy({ ...newAcademy, area: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Full Address</label>
+              <input
+                placeholder="Street address, Coimbatore"
+                value={newAcademy.address}
+                onChange={(e) => setNewAcademy({ ...newAcademy, address: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Sports Offered (comma-separated)</label>
+              <input
+                placeholder="Badminton, Cricket, Pickleball"
+                value={newAcademy.sports}
+                onChange={(e) => setNewAcademy({ ...newAcademy, sports: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Number of Courts / Nets</label>
+              <input
+                placeholder="e.g., 4 Synthetic Courts"
+                value={newAcademy.courts}
+                onChange={(e) => setNewAcademy({ ...newAcademy, courts: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Batch Timings</label>
+              <input
+                placeholder="6:00 AM – 9:00 AM | 4:00 PM – 8:30 PM"
+                value={newAcademy.timings}
+                onChange={(e) => setNewAcademy({ ...newAcademy, timings: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Head Coach</label>
+                <input
+                  placeholder="Coach name"
+                  value={newAcademy.headCoach}
+                  onChange={(e) => setNewAcademy({ ...newAcademy, headCoach: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Contact Phone</label>
+                <input
+                  placeholder="98422 00000"
+                  value={newAcademy.phone}
+                  onChange={(e) => setNewAcademy({ ...newAcademy, phone: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg text-sm"
+                />
+              </div>
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-bold text-sm mt-2">
+              Save Academy to Firestore
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Academy Confirmation Modal */}
+      {academyToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-slate-900">Delete {academyToDelete.name}?</h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  This will permanently remove <strong>{academyToDelete.fullName}</strong> from Firestore and all dropdowns.
+                </p>
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+              Currently linked:{' '}
+              <strong>{students.filter((s) => s.centerId === academyToDelete.id).length} student(s)</strong> and{' '}
+              <strong>{coaches.filter((co) => co.centerId === academyToDelete.id).length} coach(es)</strong>.
+              Reassign them if needed before deleting.
+            </div>
+            <div className="flex gap-3 justify-end pt-2">
+              <button
+                onClick={() => setAcademyToDelete(null)}
+                className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteAcademy}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Footer */}
+      <footer className="bg-slate-950 text-slate-400 border-t border-slate-800 py-8 print:hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3 font-black text-white">
+            <RbAcademyLogo className="w-9 h-9" />
+            <span>Rambrothers Academy of Sports</span>
+          </div>
+          <div className="flex flex-wrap gap-5 text-xs">
+            <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-orange-400" /> +91 82488 34166</span>
+            <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5 text-emerald-400" /> rbacademyofsports@gmail.com</span>
+            <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-orange-400" /> Coimbatore, Tamil Nadu</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
